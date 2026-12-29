@@ -1,0 +1,26 @@
+import {initial,change,view} from './supabase/functions/dispatch/core.mjs'
+import assert from 'node:assert/strict'
+let s=initial(),[admin,agency,supplier,driver,other]=s.people=['Admin','Agency','Supplier','Driver','Customer'].map((role,i)=>({role,id:String(i),status:'Active',parent:i===3?'2':null}))
+const id=change(s,agency,'book',{name:'Demo',from:'Dubai International Airport (DXB)',to:'Dubai Marina',city:0,car:0,date:'2030-01-01T15:00',email:'a@example.com',phone:'123',adults:1,bags:1,hand:0,small:0,infants:0,children:0})
+const doIt=(u,a,value)=>change(s,u,a,{id,value})
+assert.throws(()=>doIt(agency,'pay','test'))
+assert.equal(view(s,other).rides.length,0)
+doIt(admin,'pay','verified');doIt(admin,'allocate','2');doIt(supplier,'accept');doIt(supplier,'dispatch','3')
+assert.throws(()=>doIt(other,'next'))
+for(let i=0;i<4;i++)doIt(driver,'next')
+assert.equal(s.rides[0].status,'Completed')
+doIt(admin,'approve');doIt(admin,'settle','txn')
+assert.throws(()=>doIt(admin,'refund','txn'))
+console.log('Dispatch and role checks passed')
+const loc={...s,rides:[],log:[],vehicles:[]}
+let booking={name:'Dynamic',from:'Airport',to:'Hotel',city:0,car:0,date:'2030-01-01T15:00',email:'a@example.com',phone:'123',adults:1,bags:1,hand:0,small:0,infants:0,children:0,route:{km:20,minutes:30},fromPlace:{id:'place1'},toPlace:{id:'place2'}}
+assert.throws(()=>change(loc,agency,'book',booking))
+let dyn=change(loc,agency,'book',booking,true)
+assert.equal(loc.rides[0].price,38)
+assert.throws(()=>change(loc,other,'pay',{id:dyn,value:'bad'},true))
+change(loc,supplier,'vehicle',{model:'Sedan',plate:'DEMO-1',category:0})
+assert.equal(loc.vehicles[0].status,'Pending')
+change(loc,admin,'vehicleApprove',{id:loc.vehicles[0].id,status:'Active'})
+assert.equal(loc.vehicles[0].status,'Active')
+assert.equal(view(loc,agency).vehicles.length,0)
+console.log('Dynamic quote, isolation and fleet approval checks passed')
